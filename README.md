@@ -1,134 +1,78 @@
-# Sebasgova Edición - Flutter
+# Sebasgova Edición 🎬
 
 **Autor:** Sebastián González Vanegas  
-**Asignatura:** Lenguaje de Programación para APPs  
+**Materia:** Lenguaje de Programación para APPs  
 **Universidad:** UCC  
-**Entrega:** Momento Evaluativo 2
+**Entrega:** Entrega final (Momento 3) · versión 1.0.0
 
-## ¿De qué trata el proyecto?
+## ¿De qué va esto?
 
-Sebasgova Edición es una aplicación que estoy desarrollando para organizar mi trabajo como editor de videos freelance.
+Soy editor de videos freelance y la verdad tenía todo regado: los clientes por un lado, los proyectos en otro, los pagos en el banco y en PayPal, y las tareas en notas sueltas. Llegaba un punto en que no sabía bien qué tenía que entregar ni cuánta plata me debían.
 
-La idea nació porque normalmente manejo mis clientes, proyectos, pagos y tareas en diferentes aplicaciones, y a veces se vuelve complicado llevar el control de todo.
+Así que hice esta app para tener todo en un solo lugar. Está hecha con **Flutter y Dart** y salió de una página web que ya había hecho antes, así que las dos usan la misma información.
 
-Por eso decidí crear una aplicación donde pueda tener toda esa información en un mismo lugar.
+## ¿Qué se puede hacer?
 
-## ¿Qué quiero lograr?
+- **Clientes:** agregarlos, buscarlos, editarlos y borrarlos.
+- **Proyectos:** verlos en un tablero según en qué van (pendiente, edición, revisión, cambios, entregado).
+- **Pipeline:** seguirle la pista a los posibles clientes hasta que se cierran (o no 😅).
+- **Pendientes:** las tareas del día a día, con prioridad y fecha.
+- **Pagos:** anotar lo que me pagan en cada proyecto y ver lo que me falta por cobrar.
+- **Finanzas:** ingresos, gastos y cuánta plata tengo en cada cuenta, en pesos, dólares o euros.
+- **Transferencias y comisiones:** pasar plata de una cuenta a otra, y la app descuenta sola lo que cobra PayPal o Payoneer.
+- **Planes mensuales:** cuando un cliente me pide varios videos al mes, puedo llevar cada video y agruparlos en tandas.
+- **Arrastrar y soltar:** dejo presionada una tarjeta y la muevo a otra etapa, así de fácil.
+- **Calendario:** veo en el mes qué días tengo entregas.
+- **Gráficas:** cómo me fue cada mes y de qué servicio me entra más plata.
+- **Ajustes:** cambiar las etapas del tablero y las cuentas a mi gusto, y sacar una copia de seguridad.
 
-Mi objetivo es tener una aplicación sencilla que me permita organizar mis proyectos, saber cuánto dinero he ganado, qué pagos tengo pendientes y cuáles son mis próximas entregas.
+## ¿Cómo va?
 
-La aplicación está hecha con **Flutter y Dart**, tomando como base una página web que ya había desarrollado anteriormente.
+¡Terminado! Las 14 funciones que me propuse quedaron listas. En la entrega pasada iba en 8, y en esta terminé las 6 que faltaban.
 
-También quiero que ambas versiones puedan compartir la misma información.
+## ¿Cómo la pruebo?
 
-## ¿Qué tiene la aplicación?
+La forma fácil: instalar el APK en un celular Android. Si quieres verla con información de ejemplo, entra a **Ajustes > Datos de ejemplo**.
 
-Hasta ahora he trabajado en estas funciones:
-
-- **Clientes:** agregar, buscar, editar y eliminar clientes.
-- **Proyectos:** crear proyectos y organizarlos según su estado.
-- **Pipeline:** llevar un seguimiento de posibles clientes.
-- **Tareas:** organizar pendientes y marcar los que ya terminé.
-- **Pagos:** registrar cuánto me han pagado por cada proyecto.
-- **Finanzas:** controlar ingresos, gastos y dinero disponible en COP, USD y EUR.
-- **Entregas:** revisar las fechas de entrega de mis trabajos.
-- **Ajustes:** guardar información y hacer copias de seguridad en JSON.
-
-También estoy trabajando en algunas gráficas para visualizar mejor mis ingresos.
-
-## ¿Cómo va el proyecto?
-
-Actualmente tengo **8 de las 14 funcionalidades terminadas**, lo que representa aproximadamente un **57 % de avance**.
-
-Todavía me faltan algunas cosas, como las transferencias entre cuentas, un calendario mensual, personalizar algunas opciones y poder arrastrar proyectos entre etapas.
-
-Estas funciones se irán agregando más adelante.
-
-
-## Inventario de funcionalidades
-
-| Funcionalidad | Estado | Evidencia |
-|---|---|---|
-| Clientes: crear, listar, buscar, filtrar, editar y eliminar | Completa | Clientes |
-| Proyectos: etapas, ficha y CRUD | Completa | Proyectos y ficha |
-| Pipeline: mover etapas y convertir prospectos | Completa | Pipeline |
-| Tareas: prioridad, fecha, completar y filtrar | Completa | Pendientes |
-| Pagos por proyecto y cuentas por cobrar | Completa | Proyecto y Finanzas |
-| Ingresos, gastos y saldos multimoneda | Completa | Finanzas |
-| Agenda de entregas | Completa | Entregas |
-| Guardado local y respaldo JSON | Completa | Ajustes |
-| Gráfica mensual | En desarrollo | Finanzas > Resumen |
-| Transferencias y comisiones | Pendiente | Finanzas |
-| Videos y lotes mensuales | Pendiente | Ficha de proyecto |
-| Etapas y cuentas personalizables | Pendiente | Ajustes |
-| Arrastrar y soltar en tableros | Pendiente | Proyectos |
-| Calendario mensual | Pendiente | Entregas |
-
-**Avance declarado: 8 de 14 funcionalidades completas (57 %).**
-
-## ¿Cómo ejecutar la aplicación?
-
-Para abrir el proyecto es necesario tener Flutter instalado.
-
-Desde la terminal, dentro de la carpeta del proyecto, se ejecutan estos comandos:
+Si quieres abrirla desde el computador necesitas tener Flutter instalado, y en la carpeta del proyecto corres:
 
 ```bash
 flutter pub get
-flutter run -d chrome
+flutter run
 ```
 
-Si es la primera vez que se abre el proyecto y todavía no están creadas las carpetas de Android o web, primero se ejecuta:
+Para sacar el APK:
 
 ```bash
-flutter create . --platforms=web,android
+flutter build apk --release
 ```
 
-La aplicación se puede probar en Chrome o en un dispositivo Android.
+## ¿Cómo está organizado el código?
 
-También tiene una opción en **Ajustes > Datos de ejemplo** para agregar información de prueba sin tener que crear todo manualmente.
+- **models:** cómo se guarda cada cosa (clientes, proyectos, pagos, videos...).
+- **screens:** las pantallas de la app.
+- **forms:** los formularios para agregar y editar.
+- **widgets:** piezas que se repiten en varias pantallas.
+- **theme:** colores y letras (los mismos de la versión web).
+- **services:** lo que guarda y organiza los datos.
+- **test:** pruebas para revisar que todo funcione bien.
 
-## Organización del proyecto
+## ¿Dónde se guardan los datos?
 
-Organicé el código en diferentes carpetas para que sea más fácil trabajar y encontrar cada parte:
+En el mismo celular o navegador, así que no hace falta crear cuenta ni tener internet. Desde Ajustes puedo sacar una copia de seguridad y pasarla a la versión web.
 
-- **models:** información de clientes, proyectos, pagos y tareas.
-- **screens:** pantallas principales de la aplicación.
-- **forms:** formularios para agregar y editar información.
-- **widgets:** elementos que se repiten en varias pantallas.
-- **theme:** colores, textos y estilos de la aplicación.
-- **services:** funciones para guardar y administrar los datos.
-- **core:** configuraciones y funciones generales.
-- **test:** pruebas para comprobar que algunas funciones trabajen correctamente.
+## Pruebas
 
-## Diseño y navegación
+Le hice 30 pruebas a la app para revisar que los cálculos de plata, los formularios, la navegación y el guardado funcionen bien. Gracias a eso encontré y arreglé un par de errores que no había visto a simple vista. Para correrlas:
 
-Para el diseño utilicé los mismos colores y estilos de mi aplicación web, buscando que ambas versiones se vieran similares.
+```bash
+flutter test
+```
 
-La aplicación tiene un menú para entrar a las diferentes secciones. También adapté la navegación para que se pueda utilizar tanto en computador como en celular.
+## ¿Qué sigue?
 
-Las funciones que todavía no están terminadas aparecen con el aviso **"Próximamente"**.
+Algunas ideas para más adelante: guardar todo en la nube para no perder nada si se me pierde el celular, que me avise cuando se acerca una entrega, sacar facturas en PDF y un modo claro.
 
-## Guardado de información
+## Para cerrar
 
-Los datos se guardan directamente en el dispositivo o navegador, por lo que no es necesario tener una cuenta ni conectarse a un servidor.
-
-También agregué la posibilidad de exportar y cargar archivos JSON para respaldar la información y compartirla con la versión web.
-
-## ¿Qué sigue para el Momento 3?
-
-Para la siguiente entrega tengo pensado:
-
-1. Agregar transferencias entre cuentas.
-2. Mejorar la organización de proyectos mensuales.
-3. Permitir personalizar etapas y cuentas.
-4. Agregar un calendario mensual.
-5. Mejorar las gráficas de finanzas.
-6. Terminar algunas funciones pendientes.
-
-## Conclusión
-
-Este proyecto lo estoy desarrollando a partir de una necesidad real de mi trabajo como editor de videos.
-
-Aunque todavía faltan algunas funcionalidades, ya puedo utilizar la aplicación para organizar clientes, proyectos, tareas, pagos y entregas.
-
-Mi idea es seguir mejorándola para que no sea solamente un trabajo de la universidad, sino una herramienta que pueda utilizar en mi día a día.
+Esto salió de algo que de verdad necesitaba en mi trabajo. Ya la puedo usar para organizar mis clientes, proyectos, pagos y entregas, y la idea es seguirla mejorando para que no sea solo un trabajo de la U sino algo que use todos los días.
