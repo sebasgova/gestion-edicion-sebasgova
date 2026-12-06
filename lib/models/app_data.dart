@@ -6,6 +6,7 @@ import 'lead.dart';
 import 'movement.dart';
 import 'project.dart';
 import 'task_item.dart';
+import 'transfer.dart';
 
 /// Todo lo que se guarda. El JSON usa las mismas claves que la versión web
 /// (`clients, projects, leads, tasks, income, expenses, transfers, settings`),
@@ -21,9 +22,11 @@ class AppData {
   Map<String, double> fx;
   List<String> editors;
   int capacity;
+  List<Transfer> transfers;
+  /// Etapas del tablero de producción (personalizables en Ajustes).
+  List<StageDef> stages;
 
-  /// Datos que la app Flutter aún no edita; se preservan.
-  List<dynamic> transfers;
+  /// Ajustes de la web que esta versión no usa; se preservan.
   Map<String, dynamic> settingsExtra;
 
   AppData({
@@ -37,7 +40,8 @@ class AppData {
     Map<String, double>? fx,
     List<String>? editors,
     this.capacity = 5,
-    List<dynamic>? transfers,
+    List<Transfer>? transfers,
+    List<StageDef>? stages,
     Map<String, dynamic>? settingsExtra,
   })  : clients = clients ?? [],
         projects = projects ?? [],
@@ -49,6 +53,7 @@ class AppData {
         fx = fx ?? Map<String, double>.from(AppConst.defaultFx),
         editors = editors ?? List<String>.from(AppConst.defaultEditors),
         transfers = transfers ?? [],
+        stages = stages ?? List<StageDef>.from(AppConst.workStages),
         settingsExtra = settingsExtra ?? {};
 
   static List<Account> defaultAccounts() => [
@@ -75,7 +80,10 @@ class AppData {
         ? (settings['editors'] as List).map((e) => '$e').toList()
         : List<String>.from(AppConst.defaultEditors);
     final extra = Map<String, dynamic>.from(settings)
-      ..removeWhere((k, _) => const {'fx', 'accounts', 'editors', 'capacity'}.contains(k));
+      ..removeWhere((k, _) => const {'fx', 'accounts', 'editors', 'capacity', 'stages'}.contains(k));
+    final stages = asMapList(settings['stages'])
+        .map((m) => StageDef(asStr(m['id'], newId()), asStr(m['name']), parseHexColor(m['color'])))
+        .toList();
     return AppData(
       clients: asMapList(j['clients']).map(Client.fromJson).toList(),
       projects: asMapList(j['projects']).map(Project.fromJson).toList(),
@@ -87,7 +95,8 @@ class AppData {
       fx: fx,
       editors: eds,
       capacity: asInt(settings['capacity'], 5),
-      transfers: j['transfers'] is List ? List<dynamic>.from(j['transfers'] as List) : [],
+      transfers: asMapList(j['transfers']).map(Transfer.fromJson).toList(),
+      stages: stages.length >= 2 ? stages : null,
       settingsExtra: extra,
     );
   }
@@ -99,13 +108,16 @@ class AppData {
         'tasks': tasks.map((e) => e.toJson()).toList(),
         'income': income.map((e) => e.toJson()).toList(),
         'expenses': expenses.map((e) => e.toJson()).toList(),
-        'transfers': transfers,
+        'transfers': transfers.map((e) => e.toJson()).toList(),
         'settings': {
           ...settingsExtra,
           'capacity': capacity,
           'fx': fx,
           'editors': editors,
           'accounts': accounts.map((e) => e.toJson()).toList(),
+          'stages': [
+            for (final s in stages) {'id': s.id, 'name': s.name, 'color': colorHex(s.color)}
+          ],
         },
       };
 }

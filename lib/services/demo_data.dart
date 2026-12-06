@@ -5,6 +5,8 @@ import '../models/lead.dart';
 import '../models/movement.dart';
 import '../models/project.dart';
 import '../models/task_item.dart';
+import '../models/transfer.dart';
+import '../models/video.dart';
 
 /// Datos de ejemplo para probar y sustentar la app sin escribir todo a mano.
 AppData buildDemoData() {
@@ -20,7 +22,8 @@ AppData buildDemoData() {
 
   final p1 = Project(id: 'p1', client: 'Lumen Studio', title: 'Reels noviembre (x8)',
       service: 'Reel (Paquete mensual)', stage: 'edit', due: plusDaysIso(4),
-      price: 1200, cur: 'EUR', revUsed: 1, revMax: 3, editor: 'Yo');
+      price: 1200, cur: 'EUR', revUsed: 1, revMax: 3, editor: 'Yo',
+      monthly: true, vidGoal: 8);
   final p2 = Project(id: 'p2', client: 'Valeria Fitness', title: 'Rutina full body (YouTube)',
       service: 'YouTube (Individual)', stage: 'review', due: plusDaysIso(1),
       price: 280, cur: 'USD', revUsed: 2, revMax: 2, editor: 'Editor externo');
@@ -32,6 +35,21 @@ AppData buildDemoData() {
       price: 1200, cur: 'EUR', revUsed: 2, revMax: 3, editor: 'Yo');
   d.projects = [p1, p2, p3, p4];
 
+  // Plan mensual: 2 tandas de 4 videos en distintas etapas.
+  const stagesB1 = ['delivered', 'delivered', 'delivered', 'review'];
+  const stagesB2 = ['edit', 'edit', 'todo', 'todo'];
+  final b1 = Batch(id: 'b1', name: 'Tanda 1', due: plusDaysIso(-3));
+  final b2 = Batch(id: 'b2', name: 'Tanda 2', due: plusDaysIso(6));
+  p1.batches = [b1, b2];
+  for (var i = 0; i < 8; i++) {
+    p1.videos.add(Video(
+        id: 'v${i + 1}', title: 'Reel ${i + 1}', stage: i < 4 ? stagesB1[i] : stagesB2[i - 4],
+        editor: i.isEven ? 'Yo' : 'Editor externo', batch: i < 4 ? b1.id : b2.id));
+  }
+
+  // Comisiones: PayPal cobra 5,4 % + US$0,30 al recibir; Payoneer 2 % al retirar.
+  d.accounts.firstWhere((a) => a.id == 'paypal').setFee('in', 5.4, 0.3);
+  d.accounts.firstWhere((a) => a.id == 'payoneer').setFee('out', 2, 0);
   void pay(Project p, double amount, String account, int daysAgo) {
     final incId = newId();
     d.income.add(Movement(id: incId, concept: 'Pago · ${p.title}', amount: amount, cur: p.cur,
@@ -55,6 +73,11 @@ AppData buildDemoData() {
         account: 'bancolombia', date: plusDaysIso(-8)),
     Movement(id: newId(), concept: 'Internet', amount: 120000, cur: 'COP', account: 'bancolombia',
         date: plusDaysIso(-35)),
+  ];
+
+  d.transfers = [
+    Transfer(id: 'tr1', from: 'paypal', to: 'bancolombia', amount: 500, fromCur: 'USD',
+        toAmount: 1680000, toCur: 'COP', date: plusDaysIso(-12), feeAmount: 4.5, feeCur: 'USD'),
   ];
 
   d.leads = [

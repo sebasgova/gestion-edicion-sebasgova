@@ -60,7 +60,9 @@ class AppDropdown extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<String>(
-        value: (value != null && items.contains(value)) ? value : null,
+        // La clave fuerza a reconstruir el campo si el valor cambia desde fuera.
+        key: ValueKey('$label:$value'),
+        initialValue: (value != null && items.contains(value)) ? value : null,
         isExpanded: true,
         dropdownColor: AppColors.panel2,
         decoration: InputDecoration(labelText: label),
@@ -154,7 +156,8 @@ class MoneyRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: DropdownButtonFormField<String>(
-              value: cur,
+              key: ValueKey('cur:$cur'),
+              initialValue: cur,
               isExpanded: true,
               dropdownColor: AppColors.panel2,
               decoration: const InputDecoration(labelText: 'Moneda'),

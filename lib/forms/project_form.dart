@@ -25,15 +25,17 @@ class _ProjectFormState extends State<ProjectForm> {
       text: moneyToField(widget.initial?.price ?? 0, widget.initial?.cur ?? 'COP'));
   late final revUsed = TextEditingController(text: '${widget.initial?.revUsed ?? 0}');
   late final revMax = TextEditingController(text: '${widget.initial?.revMax ?? 2}');
+  late final vidGoal = TextEditingController(text: '${widget.initial?.vidGoal ?? 8}');
+  late bool monthly = widget.initial?.monthly ?? false;
   late String client = widget.initial?.client ?? '';
   late String service = widget.initial?.service ?? AppConst.services.first;
-  late String stage = widget.initial?.stage ?? AppConst.workStages.first.id;
+  late String stage = widget.initial?.stage ?? widget.state.firstStageId;
   late String cur = widget.initial?.cur ?? 'COP';
   late String editor = widget.initial?.editor ?? '';
 
   @override
   void dispose() {
-    for (final c in [title, due, drive, price, revUsed, revMax]) {
+    for (final c in [title, due, drive, price, revUsed, revMax, vidGoal]) {
       c.dispose();
     }
     super.dispose();
@@ -57,6 +59,10 @@ class _ProjectFormState extends State<ProjectForm> {
       editor: editor,
       drive: drive.text.trim(),
       payments: prev?.payments,
+      monthly: monthly,
+      vidGoal: monthly ? (int.tryParse(vidGoal.text) ?? 0) : (prev?.vidGoal ?? 0),
+      videos: prev?.videos,
+      batches: prev?.batches,
       extra: prev?.extra,
     ));
     if (mounted) {
@@ -97,10 +103,23 @@ class _ProjectFormState extends State<ProjectForm> {
         AppDropdown(
             label: 'Etapa',
             value: stage,
-            options: AppConst.workStages.map((s) => s.id).toList(),
-            labels: {for (final s in AppConst.workStages) s.id: s.name},
+            options: widget.state.stages.map((s) => s.id).toList(),
+            labels: {for (final s in widget.state.stages) s.id: s.name},
             onChanged: (v) => setState(() => stage = v ?? stage)),
         DateField(controller: due, label: 'Fecha de entrega'),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Plan mensual (varios videos)'),
+          subtitle: const Text('Lleva el seguimiento de cada video y de las tandas de entrega'),
+          value: monthly,
+          onChanged: (v) => setState(() => monthly = v),
+        ),
+        if (monthly)
+          AppTextField(
+              controller: vidGoal,
+              label: 'Meta de videos del mes',
+              keyboardType: TextInputType.number,
+              validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Escribe un número' : null),
         MoneyRow(
             amount: price,
             cur: cur,

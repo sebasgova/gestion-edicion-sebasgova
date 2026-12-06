@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
 
+/// `#rrggbb` de un color (formato que usa la web).
+String colorHex(Color c) =>
+    '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+/// Lee `#rrggbb`; si no es válido devuelve un gris neutro.
+Color parseHexColor(dynamic v) {
+  final s = (v ?? '').toString().replaceAll('#', '');
+  if (s.length != 6) return const Color(0xFF6A7382);
+  return Color(int.tryParse('FF$s', radix: 16) ?? 0xFF6A7382);
+}
+
 /// Definición de una etapa (de trabajo o de ventas).
 class StageDef {
   final String id;
@@ -20,6 +31,13 @@ class AppConst {
     StageDef('review', 'Revisión', Color(0xFFD9A441)),
     StageDef('changes', 'Cambios', Color(0xFFE0765A)),
     StageDef('delivered', 'Entregado', Color(0xFF4EA674)),
+  ];
+
+  /// Colores disponibles para etapas y cuentas personalizadas.
+  static const palette = <Color>[
+    Color(0xFF5A8BD0), Color(0xFF9B7BD0), Color(0xFFD9A441), Color(0xFFE0765A),
+    Color(0xFF4EA674), Color(0xFFBD6C99), Color(0xFF009E73), Color(0xFFDD9500),
+    Color(0xFFD55E00), Color(0xFF3F9FD6), Color(0xFFF5D020), Color(0xFF3B7BBF),
   ];
 
   static const leadStages = <StageDef>[
@@ -71,11 +89,6 @@ class AppConst {
   };
 
   static const defaultEditors = ['Yo', 'Editor externo'];
-
-  static StageDef workStage(String id) => workStages.firstWhere(
-        (s) => s.id == id,
-        orElse: () => StageDef(id, id, const Color(0xFF6A7382)),
-      );
 
   static StageDef leadStage(String id) => leadStages.firstWhere(
         (s) => s.id == id,

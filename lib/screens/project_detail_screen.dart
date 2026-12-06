@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core/constants.dart';
 import '../core/utils.dart';
 import '../forms/payment_form.dart';
 import '../forms/project_form.dart';
@@ -7,6 +6,7 @@ import '../services/app_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/common.dart';
+import '../widgets/videos_section.dart';
 
 /// Ficha del proyecto: datos, progreso de cobro y pagos registrados.
 class ProjectDetailScreen extends StatelessWidget {
@@ -23,7 +23,7 @@ class ProjectDetailScreen extends StatelessWidget {
             return Scaffold(
                 appBar: AppBar(), body: const EmptyState(icon: Icons.search_off, text: 'Proyecto no encontrado'));
           }
-          final stage = AppConst.workStage(p.stage);
+          final stage = state.stage(p.stage);
           final totalCop = state.toCop(p.price, p.cur);
           final paidCop = state.projectPaidCop(p);
           final pct = totalCop <= 0 ? 0.0 : (paidCop / totalCop).clamp(0.0, 1.0);
@@ -62,7 +62,7 @@ class ProjectDetailScreen extends StatelessWidget {
                       const Text('Mover a etapa', style: AppTextStyles.label),
                       const SizedBox(height: 6),
                       Wrap(spacing: 8, runSpacing: 8, children: [
-                        for (final s in AppConst.workStages)
+                        for (final s in state.stages)
                           ChoiceChip(
                             label: Text(s.name),
                             selected: s.id == p.stage,
@@ -133,10 +133,7 @@ class ProjectDetailScreen extends StatelessWidget {
                     ]),
                   ),
                   const SizedBox(height: 12),
-                  const ComingSoonTile(
-                      icon: Icons.video_library_outlined,
-                      title: 'Videos y lotes del proyecto mensual',
-                      description: 'Seguimiento de cada video por etapa'),
+                  VideosSection(state: state, project: p),
                   const SizedBox(height: 20),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),

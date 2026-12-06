@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/constants.dart';
 import '../core/feature_inventory.dart';
+import '../core/utils.dart';
+import '../forms/account_form.dart';
+import '../models/account.dart';
 import '../services/app_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/common.dart';
+import '../widgets/fields.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppState state;
@@ -130,6 +135,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) toast(context, 'Datos borrados');
   }
 
+  String _feeLabel(Account a, String dir) {
+    final parts = <String>[
+      if (a.feePct(dir) > 0) '${a.feePct(dir)}%',
+      if (a.feeFixed(dir) > 0) fmtNative(a.feeFixed(dir), a.cur),
+    ];
+    return parts.join(' + ');
+  }
+
+  void _openAccount([Account? a]) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => AccountForm(state: state, initial: a)));
+
+  Future<void> _deleteStage(StageDef s) async {
+    if (state.stages.length <= 2) {
+      toast(context, 'El tablero necesita al menos 2 etapas');
+      return;
+    }
+    final n = state.stageUsage(s.id);
+    final target = state.stages.firstWhere((x) => x.id != s.id).name;
+    final ok = await confirmDialog(context,
+        title: 'Eliminar «${s.name}»',
+        body: n > 0 ? 'Sus $n proyecto(s)/video(s) pasarán a «$target».' : '¿Eliminar esta etapa?');
+    if (!ok) return;
+    await state.deleteStage(s.id);
+    if (mounted) toast(context, 'Etapa eliminada');
+  }
+
+  Future<void> _stageDialog([StageDef? s]) async {
+    final name = TextEditingController(text: s?.name ?? '');
+    final used = state.stages.map((x) => x.color.toARGB32()).toSet();
+    var color = s?.color.toARGB32() ??
+        AppConst.palette.map((c) => c.toARGB32()).firstWhere((c) => !used.contains(c),
+            orElse: () => AppConst.palette.first.toARGB32());
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: AppColors.panel,
+          title: Text(s == null ? 'Nueva etapa' : 'Editar etapa', style: AppTextStyles.title),
+          content: SizedBox(
+            width: 400,
+            child: Form(
+              key: formKey,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                AppTextField(
+                    controller: name,
+                    label: 'Nombre',
+                    autofocus: true,
+                    validator: (v) {
+                      final t = (v ?? '').trim().toLowerCase();
+                      if (t.isEmpty) return 'Escribe un nombre';
+                      final dup = state.stages.any((x) => x.id != s?.id && x.name.toLowerCase() == t);
+                      return dup ? 'Ya existe una etapa con ese nombre' : null;
+                    }),
+                ColorChoices(selected: color, onSelect: (c) => setS(() => color = c)),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () {
+                  if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+                },
+                child: const Text('Guardar')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await state.saveStage(StageDef(s?.id ?? newId(), name.text.trim(), Color(color)));
+      if (mounted) toast(context, s == null ? 'Etapa creada' : 'Etapa actualizada');
+    }
+    name.dispose();
+  }
+
   Widget _section(String title, List<Widget> children) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: AppCard(
@@ -143,7 +224,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(children: [
-        const SectionHeader(title: 'Ajustes', subtitle: 'Tasas, respaldo y estado del proyecto'),
+        const SectionHeader(title: 'Ajustes', subtitle: 'Tasas, etapas, cuentas, respaldo y estado del proyecto'),
         _section('Tasas de cambio (a COP)', [
           Row(children: [
             Expanded(
@@ -198,11 +279,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: const Text('Borrar todo')),
           ]),
         ]),
-        const ComingSoonTile(
-            icon: Icons.tune,
-            title: 'Etapas y cuentas personalizadas',
-            description: 'Crear, ordenar y colorear etapas y cuentas bancarias'),
-        const SizedBox(height: 14),
+        _section('Etapas del tablero', [
+          const Text(
+              'Arrastra para ordenar. La última etapa cuenta como "entregado". Mínimo 2 etapas.',
+              style: AppTextStyles.caption),
+          const SizedBox(height: 8),
+          ReorderableListView(
+            shrinkWrap: true,
+            buildDefaultDragHandles: false,
+            physics: const NeverScrollableScrollPhysics(),
+            onReorder: (o, n) => state.reorderStages(o, n),
+            children: [
+              for (var i = 0; i < state.stages.length; i++)
+                ListTile(
+                  key: ValueKey(state.stages[i].id),
+                  contentPadding: EdgeInsets.zero,
+                  leading: ReorderableDragStartListener(
+                    index: i,
+                    child: const Icon(Icons.drag_indicator, color: AppColors.textFaint),
+                  ),
+                  title: Row(children: [
+                    Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: state.stages[i].color, shape: BoxShape.circle)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(state.stages[i].name, style: AppTextStyles.body)),
+                  ]),
+                  subtitle: Text('${state.stageUsage(state.stages[i].id)} proyecto(s)/video(s)',
+                      style: AppTextStyles.caption),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                        tooltip: 'Editar etapa',
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        onPressed: () => _stageDialog(state.stages[i])),
+                    IconButton(
+                        tooltip: 'Eliminar etapa',
+                        icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.red),
+                        onPressed: () => _deleteStage(state.stages[i])),
+                  ]),
+                ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+                onPressed: () => _stageDialog(),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Nueva etapa')),
+          ),
+        ]),
+        _section('Cuentas', [
+          for (final a in state.data.accounts)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              onTap: () => _openAccount(a),
+              leading: CircleAvatar(radius: 8, backgroundColor: Color(a.color)),
+              title: Text(a.name, style: AppTextStyles.body),
+              subtitle: Text(
+                  '${a.cur}${a.hasFee('in') ? ' · cobro ${_feeLabel(a, 'in')}' : ''}'
+                  '${a.hasFee('out') ? ' · retiro ${_feeLabel(a, 'out')}' : ''}',
+                  style: AppTextStyles.caption),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.textFaint),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+                onPressed: () => _openAccount(),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Nueva cuenta')),
+          ),
+        ]),
         _progressCard(),
       ]);
 
@@ -214,7 +361,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Text('Estado del proyecto · Momento 2', style: AppTextStyles.title)),
+          const Expanded(child: Text('Estado del proyecto · Entrega final', style: AppTextStyles.title)),
           Text('$progressPercent%', style: AppTextStyles.title.copyWith(color: AppColors.gold)),
         ]),
         const SizedBox(height: 4),

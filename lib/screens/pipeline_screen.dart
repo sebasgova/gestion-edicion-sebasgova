@@ -54,7 +54,7 @@ class PipelineScreen extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionHeader(
         title: 'Pipeline',
-        subtitle: 'Prospectos de venta, de lead a cliente',
+        subtitle: 'Prospectos de venta, de lead a cliente · arrastra las tarjetas entre etapas',
         actions: [
           FilledButton.icon(
               onPressed: () => _open(context),
@@ -90,14 +90,20 @@ class PipelineScreen extends StatelessWidget {
         ]),
       );
 
-  Widget _column(BuildContext context, StageDef stage, List<Lead> all) {
+  Widget _column(BuildContext context, StageDef stage, List<Lead> all) => DragTarget<String>(
+        onWillAcceptWithDetails: (d) => all.any((l) => l.id == d.data && l.stage != stage.id),
+        onAcceptWithDetails: (d) => _move(context, all.firstWhere((l) => l.id == d.data), stage.id),
+        builder: (context, candidate, _) => _columnBody(context, stage, all, candidate.isNotEmpty),
+      );
+
+  Widget _columnBody(BuildContext context, StageDef stage, List<Lead> all, bool hovering) {
     final items = all.where((l) => l.stage == stage.id).toList();
     return Container(
       width: 270,
       margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
-        color: AppColors.raised,
-        border: Border.all(color: AppColors.line),
+        color: hovering ? AppColors.panel2 : AppColors.raised,
+        border: Border.all(color: hovering ? stage.color : AppColors.line, width: hovering ? 2 : 1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(children: [
@@ -116,12 +122,22 @@ class PipelineScreen extends StatelessWidget {
               ? Center(child: Text(stage.desc, style: AppTextStyles.caption, textAlign: TextAlign.center))
               : ListView(
                   padding: const EdgeInsets.all(8),
-                  children: [for (final l in items) _leadCard(context, l)],
+                  children: [for (final l in items) _draggable(context, l)],
                 ),
         ),
       ]),
     );
   }
+
+  Widget _draggable(BuildContext context, Lead l) => LongPressDraggable<String>(
+        data: l.id,
+        delay: const Duration(milliseconds: 250),
+        feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(width: 250, child: Opacity(opacity: 0.92, child: _leadCard(context, l)))),
+        childWhenDragging: Opacity(opacity: 0.3, child: _leadCard(context, l)),
+        child: _leadCard(context, l),
+      );
 
   Widget _leadCard(BuildContext context, Lead l) => Padding(
         padding: const EdgeInsets.only(bottom: 8),

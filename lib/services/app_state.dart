@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
+import '../core/constants.dart';
 import '../core/utils.dart';
 import '../models/account.dart';
 import '../models/app_data.dart';
@@ -8,8 +10,17 @@ import '../models/lead.dart';
 import '../models/movement.dart';
 import '../models/project.dart';
 import '../models/task_item.dart';
+import '../models/transfer.dart';
+import '../models/video.dart';
 import 'demo_data.dart';
 import 'storage_service.dart';
+
+/// Resultado de calcular una comisión: lo que se cobra y lo que queda.
+class FeeResult {
+  final double fee;
+  final double net;
+  FeeResult(this.fee, this.net);
+}
 
 /// Cuenta por cobrar de un proyecto.
 class Receivable {
@@ -55,6 +66,83 @@ class AppState extends ChangeNotifier {
     } else {
       list[i] = item;
     }
+  }
+
+  // ---------------- Etapas del tablero ----------------
+  List<StageDef> get stages => data.stages;
+
+  StageDef stage(String id) => stages.firstWhere(
+        (s) => s.id == id,
+        orElse: () => StageDef(id, id, const Color(0xFF6A7382)),
+      );
+
+  String get firstStageId => stages.first.id;
+
+  /// La última etapa se considera "terminado/entregado".
+  String get finalStageId => stages.last.id;
+
+  bool isFinished(Project p) => p.stage == finalStageId;
+
+  /// Proyectos y videos que están en la etapa.
+  int stageUsage(String id) =>
+      data.projects.where((p) => p.stage == id).length +
+      data.projects.fold(0, (n, p) => n + p.videos.where((v) => v.stage == id).length);
+
+  Future<void> saveStage(StageDef s) async {
+    _put(data.stages, s, (e) => e.id);
+    await _commit();
+  }
+
+  Future<void> reorderStages(int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex--;
+    final s = data.stages.removeAt(oldIndex);
+    data.stages.insert(newIndex, s);
+    await _commit();
+  }
+
+  /// Elimina una etapa y pasa su trabajo a otra. Siempre deben quedar al menos 2.
+  Future<bool> deleteStage(String id) async {
+    if (stages.length <= 2) return false;
+    final target = stages.firstWhere((s) => s.id != id).id;
+    for (final p in data.projects) {
+      if (p.stage == id) p.stage = target;
+      for (final v in p.videos) {
+        if (v.stage == id) v.stage = target;
+      }
+    }
+    data.stages.removeWhere((s) => s.id == id);
+    await _commit();
+    return true;
+  }
+
+  // ---------------- Cuentas ----------------
+  Future<void> saveAccount(Account a) async {
+    _put(data.accounts, a, (e) => e.id);
+    await _commit();
+  }
+
+  int accountUsage(String id) =>
+      data.income.where((m) => m.account == id).length +
+      data.expenses.where((m) => m.account == id).length +
+      data.transfers.where((t) => t.from == id || t.to == id).length;
+
+  /// Solo se elimina si no tiene movimientos y no es la única cuenta.
+  Future<bool> deleteAccount(String id) async {
+    if (data.accounts.length <= 1 || accountUsage(id) > 0) return false;
+    data.accounts.removeWhere((a) => a.id == id);
+    await _commit();
+    return true;
+  }
+
+  /// Comisión que cobra la cuenta al recibir (`in`) o enviar (`out`) un monto.
+  FeeResult? accFee(String accountId, double amount, String cur, String dir) {
+    final a = account(accountId);
+    if (a == null || !a.hasFee(dir) || amount <= 0) return null;
+    final fixed = a.feeFixed(dir) > 0 ? toCop(a.feeFixed(dir), a.cur) / fxOf(cur) : 0.0;
+    var fee = roundCur(amount * a.feePct(dir) / 100 + fixed, cur);
+    if (fee > amount) fee = amount;
+    if (fee <= 0) return null;
+    return FeeResult(fee, roundCur(amount - fee, cur));
   }
 
   // ---------------- Clientes ----------------
@@ -116,8 +204,72 @@ class AppState extends ChangeNotifier {
     data.income.add(Movement(
         id: incId, concept: 'Pago · ${p.title}', amount: amount, cur: cur,
         account: account, date: date, projectId: projectId));
+    // Si la cuenta cobra comisión por recibir dinero, se registra como gasto enlazado.
+    String? feeId;
+    final fee = accFee(account, amount, cur, 'in');
+    if (fee != null) {
+      feeId = newId();
+      data.expenses.add(Movement(
+          id: feeId, concept: 'Comisión ${accountName(account)} · ${p.title}', amount: fee.fee,
+          cur: cur, account: account, date: date, projectId: projectId, fee: true));
+    }
     p.payments.add(Payment(
-        id: newId(), amount: amount, cur: cur, account: account, date: date, incomeId: incId));
+        id: newId(), amount: amount, cur: cur, account: account, date: date, incomeId: incId,
+        feeExpenseId: feeId));
+    await _commit();
+  }
+
+  // ---------------- Videos y tandas (proyectos mensuales) ----------------
+  int monthlyDone(Project p) => p.videos.where((v) => v.stage == finalStageId).length;
+
+  Future<void> saveVideo(String projectId, Video v) async {
+    final p = projectById(projectId);
+    if (p == null) return;
+    _put(p.videos, v, (e) => e.id);
+    await _commit();
+  }
+
+  Future<void> moveVideo(String projectId, String videoId, String stage) async {
+    final p = projectById(projectId);
+    if (p == null) return;
+    for (final v in p.videos.where((v) => v.id == videoId)) {
+      v.stage = stage;
+    }
+    await _commit();
+  }
+
+  Future<void> deleteVideo(String projectId, String videoId) async {
+    projectById(projectId)?.videos.removeWhere((v) => v.id == videoId);
+    await _commit();
+  }
+
+  /// Crea una tanda con [count] videos nuevos en la primera etapa.
+  Future<Batch?> addBatch(String projectId, String name, String due, int count,
+      {String editor = ''}) async {
+    final p = projectById(projectId);
+    if (p == null) return null;
+    final b = Batch(id: newId(), name: name.trim().isEmpty ? 'Tanda ${p.batches.length + 1}' : name.trim(), due: due);
+    p.batches.add(b);
+    for (var i = 0; i < count; i++) {
+      p.videos.add(Video(
+          id: newId(), title: 'Video ${p.videos.length + 1}', stage: firstStageId, editor: editor, batch: b.id));
+    }
+    await _commit();
+    return b;
+  }
+
+  /// Elimina la tanda; sus videos se borran o quedan sueltos según [withVideos].
+  Future<void> deleteBatch(String projectId, String batchId, {bool withVideos = false}) async {
+    final p = projectById(projectId);
+    if (p == null) return;
+    if (withVideos) {
+      p.videos.removeWhere((v) => v.batch == batchId);
+    } else {
+      for (final v in p.videos.where((v) => v.batch == batchId)) {
+        v.batch = null;
+      }
+    }
+    p.batches.removeWhere((b) => b.id == batchId);
     await _commit();
   }
 
@@ -220,6 +372,10 @@ class AppState extends ChangeNotifier {
       final m = data.income.where((e) => e.id == id).toList();
       if (m.isNotEmpty && m.first.projectId != null) {
         final p = projectById(m.first.projectId!);
+        // La comisión que generó ese pago también se elimina.
+        for (final pay in p?.payments.where((x) => x.incomeId == id) ?? const <Payment>[]) {
+          if (pay.feeExpenseId != null) data.expenses.removeWhere((e) => e.id == pay.feeExpenseId);
+        }
         p?.payments.removeWhere((x) => x.incomeId == id);
       }
       data.income.removeWhere((e) => e.id == id);
@@ -284,25 +440,46 @@ class AppState extends ChangeNotifier {
     for (final e in data.expenses) {
       if (b.containsKey(e.account)) b[e.account] = b[e.account]! - inAccount(e.account, e.amount, e.cur);
     }
-    for (final raw in data.transfers) {
-      if (raw is! Map) continue;
-      final from = asStr(raw['from']);
-      final to = asStr(raw['to']);
-      final amount = asNum(raw['amount']);
-      final fromCur = asStr(raw['fromCur'], 'COP');
-      if (b.containsKey(from)) {
-        var out = inAccount(from, amount, fromCur);
-        final fee = asNum(raw['feeAmount']);
-        if (fee > 0) out += inAccount(from, fee, asStr(raw['feeCur'], fromCur));
-        b[from] = b[from]! - out;
+    for (final t in data.transfers) {
+      if (b.containsKey(t.from)) {
+        var out = inAccount(t.from, t.amount, t.fromCur);
+        if (t.feeAmount > 0) out += inAccount(t.from, t.feeAmount, t.feeCur ?? t.fromCur);
+        b[t.from] = b[t.from]! - out;
       }
-      if (b.containsKey(to)) {
-        final received = raw['toAmount'] != null ? asNum(raw['toAmount']) : amount;
-        final rcur = asStr(raw['toCur'], fromCur);
-        b[to] = b[to]! + inAccount(to, received, rcur);
+      if (b.containsKey(t.to)) {
+        final received = t.toAmount ?? t.amount;
+        final rcur = t.toAmount != null ? t.toCur : t.fromCur;
+        b[t.to] = b[t.to]! + inAccount(t.to, received, rcur);
       }
     }
     return b;
+  }
+
+  // ---------------- Transferencias ----------------
+  Future<void> saveTransfer(Transfer t) async {
+    _put(data.transfers, t, (e) => e.id);
+    await _commit();
+  }
+
+  Future<void> deleteTransfer(String id) async {
+    data.transfers.removeWhere((t) => t.id == id);
+    await _commit();
+  }
+
+  /// Total de comisiones (COP): gastos marcados como comisión + comisiones de transferencias.
+  double get feesTotalCop =>
+      data.expenses.where((e) => e.fee).fold(0.0, (s, e) => s + toCop(e.amount, e.cur)) +
+      data.transfers.fold(0.0, (s, t) => s + toCop(t.feeAmount, t.feeCur ?? t.fromCur));
+
+  /// Ingresos (COP) agrupados por servicio del proyecto; los sueltos van a "Otros ingresos".
+  List<MapEntry<String, double>> incomeByService() {
+    final m = <String, double>{};
+    for (final i in data.income) {
+      final p = i.projectId == null ? null : projectById(i.projectId!);
+      final key = p == null || p.service.isEmpty ? 'Otros ingresos' : p.service;
+      m[key] = (m[key] ?? 0) + toCop(i.amount, i.cur);
+    }
+    return m.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
   }
 
   double get totalBalanceCop {

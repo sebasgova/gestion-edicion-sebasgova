@@ -100,8 +100,11 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  Widget menu(bool drawer) => Container(
+  // Material (y no Container con color) para que el resaltado y las ondas
+  // de los ListTile se vean: con un ColoredBox quedaban ocultos.
+  Widget menu(bool drawer) => SizedBox(
         width: drawer ? null : 224,
+        child: Material(
         color: AppColors.raised,
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
@@ -134,6 +137,7 @@ class _WorkspaceState extends State<Workspace> {
                 ),
               ),
           ],
+        ),
         ),
       );
 

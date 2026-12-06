@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core/constants.dart';
 import '../core/utils.dart';
 import '../services/app_state.dart';
 import '../theme/app_colors.dart';
@@ -14,7 +13,7 @@ class OverviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = state.data;
-    final active = d.projects.where((p) => p.stage != 'delivered').toList();
+    final active = d.projects.where((p) => p.stage != state.finalStageId).toList();
     final openTasks = d.tasks.where((t) => !t.done).length;
     final openLeads = d.leads.where((l) => l.stage != 'won' && l.stage != 'lost').length;
     final weekItems = <_Due>[
@@ -145,7 +144,7 @@ class OverviewScreen extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Proyectos por etapa', style: AppTextStyles.title),
         const SizedBox(height: 12),
-        for (final s in AppConst.workStages)
+        for (final s in state.stages)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(children: [

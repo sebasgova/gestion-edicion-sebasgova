@@ -43,7 +43,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionHeader(
         title: 'Proyectos',
-        subtitle: '${state.data.projects.length} proyecto(s) · tablero por etapa de producción',
+        subtitle: '${state.data.projects.length} proyecto(s) · mantén presionada una tarjeta para moverla de etapa',
         actions: [
           SegmentedButton<bool>(
             showSelectedIcon: false,
@@ -71,12 +71,12 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           SizedBox(
             width: 220,
             child: DropdownButtonFormField<String>(
-              value: stageFilter,
+              initialValue: stageFilter,
               isExpanded: true,
               dropdownColor: AppColors.panel2,
               items: [
                 const DropdownMenuItem(value: 'all', child: Text('Todas las etapas')),
-                for (final s in AppConst.workStages) DropdownMenuItem(value: s.id, child: Text(s.name)),
+                for (final s in state.stages) DropdownMenuItem(value: s.id, child: Text(s.name)),
               ],
               onChanged: (v) => setState(() => stageFilter = v ?? 'all'),
             ),
@@ -105,15 +105,26 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       );
 
   Widget _boardView(List<Project> items) => ListView(scrollDirection: Axis.horizontal, children: [
-        for (final s in AppConst.workStages) _column(s, items.where((p) => p.stage == s.id).toList()),
+        for (final s in state.stages) _column(s, items.where((p) => p.stage == s.id).toList()),
       ]);
 
-  Widget _column(StageDef s, List<Project> items) => Container(
+  /// Columna del tablero: recibe tarjetas arrastradas (mantener presionado y soltar).
+  Widget _column(StageDef s, List<Project> items) => DragTarget<String>(
+        onWillAcceptWithDetails: (d) => state.projectById(d.data)?.stage != s.id,
+        onAcceptWithDetails: (d) async {
+          await state.moveProject(d.data, s.id);
+          if (mounted) toast(context, 'Movido a ${s.name}');
+        },
+        builder: (context, candidate, _) => _columnBody(s, items, candidate.isNotEmpty),
+      );
+
+  Widget _columnBody(StageDef s, List<Project> items, bool hovering) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         width: 275,
         margin: const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
-          color: AppColors.raised,
-          border: Border.all(color: AppColors.line),
+          color: hovering ? AppColors.panel2 : AppColors.raised,
+          border: Border.all(color: hovering ? s.color : AppColors.line, width: hovering ? 2 : 1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(children: [
@@ -129,16 +140,32 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           const Divider(height: 1),
           Expanded(
             child: items.isEmpty
-                ? const Center(child: Text('Vacío', style: AppTextStyles.caption))
+                ? Center(
+                    child: Text(hovering ? 'Suelta aquí' : 'Vacío · arrastra una tarjeta',
+                        style: AppTextStyles.caption))
                 : ListView(
                     padding: const EdgeInsets.all(8),
                     children: [
                       for (final p in items)
-                        Padding(padding: const EdgeInsets.only(bottom: 8), child: _projectCard(p)),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: _draggable(p)),
                     ],
                   ),
           ),
         ]),
+      );
+
+  Widget _draggable(Project p) => LongPressDraggable<String>(
+        data: p.id,
+        delay: const Duration(milliseconds: 250),
+        feedback: Material(
+          color: Colors.transparent,
+          child: SizedBox(
+            width: 255,
+            child: Opacity(opacity: 0.92, child: _projectCard(p)),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: _projectCard(p)),
+        child: _projectCard(p),
       );
 
   Widget _projectCard(Project p, {bool showStage = false}) {
@@ -150,7 +177,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             : dl <= 3
                 ? AppColors.amber
                 : AppColors.textDim;
-    final delivered = p.stage == 'delivered';
+    final delivered = state.isFinished(p);
     final paidPct = p.price <= 0
         ? 0.0
         : (state.projectPaidCop(p) / state.toCop(p.price, p.cur)).clamp(0.0, 1.0);
@@ -164,11 +191,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             if (p.client.isNotEmpty) Text(p.client, style: AppTextStyles.bodyDim),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (showStage) Pill(AppConst.workStage(p.stage).name, AppConst.workStage(p.stage).color),
+              if (showStage) Pill(state.stage(p.stage).name, state.stage(p.stage).color),
               if (p.due.isNotEmpty && !delivered)
                 Text('${fmtDay(p.due)} · ${dueLabel(dl)}',
                     style: AppTextStyles.caption.copyWith(color: dueColor)),
               if (p.price > 0) Text(fmtNative(p.price, p.cur), style: AppTextStyles.caption),
+              if (p.monthly)
+                Pill('${state.monthlyDone(p)}/${p.vidGoal > 0 ? p.vidGoal : p.videos.length} videos',
+                    AppColors.purple),
             ]),
             if (p.price > 0) ...[
               const SizedBox(height: 8),
@@ -181,7 +211,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           icon: const Icon(Icons.more_vert, size: 20, color: AppColors.textDim),
           onSelected: (s) => state.moveProject(p.id, s),
           itemBuilder: (_) => [
-            for (final s in AppConst.workStages)
+            for (final s in state.stages)
               if (s.id != p.stage) PopupMenuItem(value: s.id, child: Text('Mover a ${s.name}')),
           ],
         ),

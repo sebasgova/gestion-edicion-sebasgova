@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import '../core/utils.dart';
 import '../forms/movement_form.dart';
 import '../forms/payment_form.dart';
+import '../forms/transfer_form.dart';
+import '../models/transfer.dart';
 import '../models/movement.dart';
 import '../services/app_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/common.dart';
+import '../widgets/donut_chart.dart';
 
 class FinanceScreen extends StatefulWidget {
   final AppState state;
@@ -17,12 +20,15 @@ class FinanceScreen extends StatefulWidget {
 }
 
 class _FinanceScreenState extends State<FinanceScreen> {
-  String tab = 'summary'; // summary | income | expenses
+  String tab = 'summary'; // summary | income | expenses | transfers
 
   AppState get state => widget.state;
 
   void _openMovement(bool isIncome, [Movement? m]) => Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => MovementForm(state: state, isIncome: isIncome, initial: m)));
+
+  void _openTransfer([Transfer? t]) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => TransferForm(state: state, initial: t)));
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -30,7 +36,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
           title: 'Finanzas',
           subtitle: 'Saldos por cuenta, ingresos, gastos y cuentas por cobrar',
           actions: [
-            if (tab != 'summary')
+            if (tab == 'summary' || tab == 'transfers')
+              OutlinedButton.icon(
+                onPressed: () => _openTransfer(),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: const Text('Transferencia'),
+              ),
+            if (tab == 'income' || tab == 'expenses')
               FilledButton.icon(
                 onPressed: () => _openMovement(tab == 'income'),
                 icon: const Icon(Icons.add, size: 18),
@@ -44,12 +56,18 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ButtonSegment(value: 'summary', label: Text('Resumen')),
             ButtonSegment(value: 'income', label: Text('Ingresos')),
             ButtonSegment(value: 'expenses', label: Text('Gastos')),
+            ButtonSegment(value: 'transfers', label: Text('Transf.')),
           ],
           selected: {tab},
           onSelectionChanged: (s) => setState(() => tab = s.first),
         ),
         const SizedBox(height: 16),
-        Expanded(child: tab == 'summary' ? _summary() : _movements(tab == 'income')),
+        Expanded(
+            child: tab == 'summary'
+                ? _summary()
+                : tab == 'transfers'
+                    ? _transfers()
+                    : _movements(tab == 'income')),
       ]);
 
   // ---------- Resumen ----------
@@ -143,16 +161,60 @@ class _FinanceScreenState extends State<FinanceScreen> {
         ]),
       ),
       const SizedBox(height: 16),
-      const ComingSoonTile(
-          icon: Icons.swap_horiz,
-          title: 'Transferencias entre cuentas',
-          description: 'Mover dinero entre cuentas con comisiones y tasa de cambio'),
-      const SizedBox(height: 8),
-      const ComingSoonTile(
-          icon: Icons.percent,
-          title: 'Comisiones automáticas por cuenta',
-          description: 'Descontar la comisión de PayPal, Payoneer, etc. al cobrar'),
+      AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Ingresos por servicio', style: AppTextStyles.title),
+          const SizedBox(height: 4),
+          Text('Total histórico en COP · comisiones pagadas: ${fmtCop(state.feesTotalCop)}',
+              style: AppTextStyles.caption),
+          const SizedBox(height: 14),
+          DonutChart(
+            entries: state.incomeByService(),
+            format: fmtCompact,
+            emptyText: 'Registra pagos de proyectos para ver la distribución',
+          ),
+        ]),
+      ),
     ]);
+  }
+
+  // ---------- Transferencias ----------
+  Widget _transfers() {
+    final list = [...state.data.transfers]..sort((a, b) => b.date.compareTo(a.date));
+    if (list.isEmpty) {
+      return const EmptyState(
+          icon: Icons.swap_horiz,
+          text: 'Sin transferencias entre cuentas',
+          hint: 'Usa el botón "Transferencia" para mover dinero, p. ej. de PayPal a Bancolombia.');
+    }
+    return ListView.separated(
+      itemCount: list.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final t = list[i];
+        return AppCard(
+          onTap: () => _openTransfer(t),
+          child: Row(children: [
+            const Icon(Icons.swap_horiz, color: AppColors.blue, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${state.accountName(t.from)} → ${state.accountName(t.to)}', style: AppTextStyles.subtitle),
+                Text(
+                    '${t.date.isEmpty ? 'Sin fecha' : fmtDay(t.date)}'
+                    '${t.feeAmount > 0 ? ' · comisión ${fmtNative(t.feeAmount, t.feeCur ?? t.fromCur)}' : ''}',
+                    style: AppTextStyles.caption),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(fmtNative(t.amount, t.fromCur), style: AppTextStyles.subtitle),
+              if (t.toAmount != null && t.toCur != t.fromCur)
+                Text('llegaron ${fmtNative(t.toAmount!, t.toCur)}', style: AppTextStyles.caption),
+            ]),
+          ]),
+        );
+      },
+    );
   }
 
   Widget _chart(List<MonthPoint> pts) {

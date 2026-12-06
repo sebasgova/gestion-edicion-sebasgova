@@ -69,7 +69,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
         SizedBox(
           width: 200,
           child: DropdownButtonFormField<String>(
-            value: status,
+            initialValue: status,
             isExpanded: true,
             dropdownColor: AppColors.panel2,
             items: [
@@ -99,7 +99,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
 
   Widget _card(Client c) {
     final projects = state.projectsOfClient(c.name);
-    final active = projects.where((p) => p.stage != 'delivered').length;
+    final active = projects.where((p) => p.stage != state.finalStageId).length;
     final pending = projects.fold(0.0, (s, p) {
       final total = state.toCop(p.price, p.cur);
       final paid = state.projectPaidCop(p);

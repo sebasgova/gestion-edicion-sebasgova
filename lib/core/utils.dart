@@ -80,6 +80,10 @@ double parseMoney(String raw, String cur) {
   return double.tryParse('$intPart.${s.substring(pos + 1)}') ?? 0;
 }
 
+/// Redondea según la moneda: COP sin decimales, el resto con 2.
+double roundCur(double n, String cur) =>
+    cur == 'COP' ? n.roundToDouble() : (n * 100).roundToDouble() / 100;
+
 /// Texto editable de un monto (sin símbolo).
 String moneyToField(double n, String cur) {
   if (n == 0) return '';

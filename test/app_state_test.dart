@@ -6,6 +6,9 @@ import 'package:sebasgova_edicion/models/client.dart';
 import 'package:sebasgova_edicion/models/lead.dart';
 import 'package:sebasgova_edicion/models/movement.dart';
 import 'package:sebasgova_edicion/models/project.dart';
+import 'package:sebasgova_edicion/models/transfer.dart';
+import 'package:sebasgova_edicion/core/constants.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:sebasgova_edicion/services/app_state.dart';
 
 Future<AppState> freshState() async {
@@ -113,9 +116,8 @@ void main() {
       final s = await freshState();
       await s.saveMovement(true, Movement(id: 'i', concept: 'Pago', amount: 100, cur: 'USD', account: 'paypal'));
       await s.saveMovement(false, Movement(id: 'e', concept: 'Gasto', amount: 20, cur: 'USD', account: 'paypal'));
-      s.data.transfers = [
-        {'from': 'paypal', 'to': 'bancolombia', 'amount': 10, 'fromCur': 'USD', 'toAmount': 34370, 'toCur': 'COP'}
-      ];
+      await s.saveTransfer(Transfer(
+          id: 't', from: 'paypal', to: 'bancolombia', amount: 10, fromCur: 'USD', toAmount: 34370, toCur: 'COP'));
       final b = s.balances();
       expect(b['paypal'], closeTo(70, 0.001));
       expect(b['bancolombia'], closeTo(34370, 0.001));
@@ -163,6 +165,122 @@ void main() {
       final b = AppState();
       await b.load();
       expect(b.data.clients.single.name, 'Persistente');
+    });
+  });
+
+  group('Entrega final', () {
+    test('cobrar en una cuenta con comisión crea el gasto y revertir lo elimina', () async {
+      final s = await freshState();
+      s.data.accounts.firstWhere((a) => a.id == 'paypal').setFee('in', 5, 0.3);
+      await s.saveProject(Project(id: 'p1', title: 'Reel', price: 100, cur: 'USD'));
+      await s.addPayment('p1', 100, 'USD', 'paypal', todayIso());
+      expect(s.data.expenses.length, 1);
+      expect(s.data.expenses.first.fee, isTrue);
+      expect(s.data.expenses.first.amount, closeTo(5.3, 0.001));
+      expect(s.balances()['paypal'], closeTo(94.7, 0.001));
+      await s.undoPayment('p1', s.projectById('p1')!.payments.first.id);
+      expect(s.data.expenses, isEmpty);
+      expect(s.data.income, isEmpty);
+    });
+
+    test('eliminar el ingreso de un pago también borra su comisión', () async {
+      final s = await freshState();
+      s.data.accounts.firstWhere((a) => a.id == 'paypal').setFee('in', 10, 0);
+      await s.saveProject(Project(id: 'p1', title: 'X', price: 50, cur: 'USD'));
+      await s.addPayment('p1', 50, 'USD', 'paypal', todayIso());
+      await s.deleteMovement(true, s.data.income.first.id);
+      expect(s.data.expenses, isEmpty);
+      expect(s.projectById('p1')!.payments, isEmpty);
+    });
+
+    test('transferencia con comisión descuenta el origen y suma al destino', () async {
+      final s = await freshState();
+      await s.saveMovement(true, Movement(id: 'i', concept: 'Pago', amount: 200, cur: 'USD', account: 'paypal'));
+      await s.saveTransfer(Transfer(id: 't', from: 'paypal', to: 'payoneer', amount: 100, fromCur: 'USD',
+          toCur: 'USD', feeAmount: 2, feeCur: 'USD'));
+      final b = s.balances();
+      expect(b['paypal'], closeTo(98, 0.001));
+      expect(b['payoneer'], closeTo(100, 0.001));
+      expect(s.feesTotalCop, closeTo(2 * s.fxOf('USD'), 0.01));
+      await s.deleteTransfer('t');
+      expect(s.balances()['paypal'], closeTo(200, 0.001));
+    });
+
+    test('comisión de retiro sugerida respeta porcentaje y valor fijo', () async {
+      final s = await freshState();
+      s.data.accounts.firstWhere((a) => a.id == 'payoneer').setFee('out', 2, 1);
+      final r = s.accFee('payoneer', 100, 'USD', 'out')!;
+      expect(r.fee, closeTo(3, 0.001));
+      expect(r.net, closeTo(97, 0.001));
+      expect(s.accFee('bancolombia', 100, 'COP', 'out'), isNull);
+    });
+
+    test('etapas: crear, reordenar y eliminar mueve el trabajo', () async {
+      final s = await freshState();
+      await s.saveStage(const StageDef('color', 'Color', Color(0xFF3F9FD6)));
+      expect(s.stages.length, 6);
+      await s.reorderStages(5, 2); // "Color" queda en la posición 2
+      expect(s.stages[2].id, 'color');
+      await s.saveProject(Project(id: 'p', title: 'P', stage: 'color'));
+      expect(await s.deleteStage('color'), isTrue);
+      expect(s.projectById('p')!.stage, s.stages.first.id);
+      expect(s.finalStageId, 'delivered');
+    });
+
+    test('no se puede dejar el tablero con menos de 2 etapas', () async {
+      final s = await freshState();
+      while (s.stages.length > 2) {
+        await s.deleteStage(s.stages.first.id);
+      }
+      expect(await s.deleteStage(s.stages.first.id), isFalse);
+      expect(s.stages.length, 2);
+    });
+
+    test('cuentas: no se elimina una cuenta con movimientos', () async {
+      final s = await freshState();
+      await s.saveMovement(true, Movement(id: 'i', concept: 'X', amount: 1, cur: 'USD', account: 'paypal'));
+      expect(await s.deleteAccount('paypal'), isFalse);
+      expect(await s.deleteAccount('arq'), isTrue);
+      expect(s.data.accounts.any((a) => a.id == 'arq'), isFalse);
+    });
+
+    test('tandas crean videos y el avance cuenta los de la última etapa', () async {
+      final s = await freshState();
+      await s.saveProject(Project(id: 'm', title: 'Plan', monthly: true, vidGoal: 6));
+      final b = await s.addBatch('m', 'Tanda 1', plusDaysIso(5), 3);
+      final p = s.projectById('m')!;
+      expect(p.videos.length, 3);
+      expect(p.videos.every((v) => v.batch == b!.id && v.stage == s.firstStageId), isTrue);
+      await s.moveVideo('m', p.videos.first.id, s.finalStageId);
+      expect(s.monthlyDone(p), 1);
+      await s.deleteBatch('m', b!.id);
+      expect(p.batches, isEmpty);
+      expect(p.videos.length, 3);
+      expect(p.videos.every((v) => v.batch == null), isTrue);
+    });
+
+    test('etapas, videos y transferencias sobreviven exportar/importar', () async {
+      final s = await freshState();
+      await s.loadDemo();
+      await s.saveStage(const StageDef('x', 'Extra', Color(0xFF009E73)));
+      final other = await freshState();
+      await other.importJson(s.exportJson());
+      expect(other.stages.map((e) => e.id), s.stages.map((e) => e.id));
+      expect(other.stages.last.color, s.stages.last.color);
+      expect(other.projectById('p1')!.videos.length, 8);
+      expect(other.projectById('p1')!.batches.length, 2);
+      expect(other.data.transfers.single.toAmount, 1680000);
+      expect(other.account('paypal')!.feePct('in'), 5.4);
+    });
+
+    test('ingresos por servicio agrupan los pagos de proyectos', () async {
+      final s = await freshState();
+      await s.saveProject(Project(id: 'a', title: 'A', service: 'VSL', price: 10, cur: 'USD'));
+      await s.addPayment('a', 10, 'USD', 'arq', todayIso());
+      await s.saveMovement(true, Movement(id: 'x', concept: 'Suelto', amount: 1000, account: 'bancolombia'));
+      final m = Map.fromEntries(s.incomeByService());
+      expect(m['VSL'], closeTo(10 * s.fxOf('USD'), 0.01));
+      expect(m['Otros ingresos'], 1000);
     });
   });
 }

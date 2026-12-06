@@ -25,17 +25,16 @@ const featureInventory = <Feature>[
   Feature('Agenda de entregas (proyectos + tareas)', FeatureStatus.complete, 'Pantalla Entregas'),
   Feature('Guardado local + exportar/cargar JSON compatible con la web', FeatureStatus.complete,
       'Pantalla Ajustes'),
-  Feature('Gráfica de finanzas (tendencia mensual)', FeatureStatus.inProgress,
-      'Finanzas > Resumen (falta dona por servicio)'),
-  Feature('Transferencias y comisiones por cuenta', FeatureStatus.pending,
-      'Tarjeta "Próximamente" en Finanzas'),
-  Feature('Videos y lotes de proyectos mensuales', FeatureStatus.pending,
-      'Tarjeta "Próximamente" en la ficha del proyecto'),
-  Feature('Editar etapas y cuentas personalizadas', FeatureStatus.pending,
-      'Tarjeta "Próximamente" en Ajustes'),
-  Feature('Arrastrar y soltar en tableros', FeatureStatus.pending, 'Hoy se usa el menú "Mover a..."'),
-  Feature('Calendario mensual', FeatureStatus.pending, 'Tarjeta "Próximamente" en Entregas'),
-];
+  Feature('Gráficas de finanzas (tendencia mensual y dona por servicio)', FeatureStatus.complete,
+      'Finanzas > Resumen'),
+  Feature('Transferencias entre cuentas y comisiones automáticas', FeatureStatus.complete,
+      'Finanzas > Transf. y Ajustes > Cuentas'),
+  Feature('Videos y tandas de proyectos mensuales', FeatureStatus.complete,
+      'Ficha del proyecto > Videos del plan'),
+  Feature('Etapas y cuentas personalizables', FeatureStatus.complete, 'Ajustes > Etapas / Cuentas'),
+  Feature('Arrastrar y soltar en tableros', FeatureStatus.complete,
+      'Proyectos y Pipeline (mantener presionado)'),
+  Feature('Calendario mensual de entregas', FeatureStatus.complete, 'Entregas > Calendario'),];
 
 int get completeCount => featureInventory.where((f) => f.status == FeatureStatus.complete).length;
 

@@ -1,4 +1,5 @@
 import '../core/utils.dart';
+import 'video.dart';
 
 /// Pago recibido por un proyecto (genera un ingreso enlazado).
 class Payment {
@@ -45,6 +46,7 @@ class Project {
   static const _known = {
     'id', 'client', 'title', 'service', 'stage', 'due', 'price', 'cur',
     'revUsed', 'revMax', 'editor', 'drive', 'payments',
+    'monthly', 'vidGoal', 'videos', 'batches',
   };
 
   final String id;
@@ -61,7 +63,13 @@ class Project {
   String drive;
   List<Payment> payments;
 
-  /// Campos de la web que esta versión aún no usa (videos, lotes...).
+  /// Plan mensual: el proyecto agrupa varios videos con una meta del mes.
+  bool monthly;
+  int vidGoal;
+  List<Video> videos;
+  List<Batch> batches;
+
+  /// Campos de la web que esta versión no usa.
   /// Se conservan para no perderlos al guardar o exportar.
   Map<String, dynamic> extra;
 
@@ -79,8 +87,14 @@ class Project {
     this.editor = '',
     this.drive = '',
     List<Payment>? payments,
+    this.monthly = false,
+    this.vidGoal = 0,
+    List<Video>? videos,
+    List<Batch>? batches,
     Map<String, dynamic>? extra,
   })  : payments = payments ?? [],
+        videos = videos ?? [],
+        batches = batches ?? [],
         extra = extra ?? {};
 
   factory Project.fromJson(Map<String, dynamic> j) {
@@ -100,6 +114,10 @@ class Project {
       editor: asStr(j['editor']),
       drive: asStr(j['drive']),
       payments: asMapList(j['payments']).map(Payment.fromJson).toList(),
+      monthly: asBool(j['monthly']),
+      vidGoal: asInt(j['vidGoal']),
+      videos: asMapList(j['videos']).map(Video.fromJson).toList(),
+      batches: asMapList(j['batches']).map(Batch.fromJson).toList(),
       extra: extra,
     );
   }
@@ -119,5 +137,9 @@ class Project {
         'editor': editor,
         'drive': drive,
         'payments': payments.map((p) => p.toJson()).toList(),
+        'monthly': monthly,
+        'vidGoal': vidGoal,
+        'videos': videos.map((v) => v.toJson()).toList(),
+        'batches': batches.map((b) => b.toJson()).toList(),
       };
 }

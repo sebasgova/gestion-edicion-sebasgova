@@ -1,5 +1,16 @@
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    # Flutter 3.47+ marca como obsoleto importar package:flutter/material.dart
+    # (Material pasa al paquete material_ui). La migración está en el roadmap.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+    - tool/**
+
 linter:
   rules:
     prefer_const_constructors: false
